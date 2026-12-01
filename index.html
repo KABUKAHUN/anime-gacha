@@ -471,9 +471,10 @@ function calcRarity(total) {
 
 // スプレッドシートの1行をゲーム用データに変換（スコア自動計算してレア度付与）
 function normalizeAnime(item) {
-  const id = Number(item?.id);
+  const rawId = String(item?.id ?? '').trim();
+  const id = Number(rawId);
   const title = String(item?.title ?? '').trim();
-  if (!Number.isFinite(id) || !title) return null;
+  if (!rawId || !Number.isFinite(id) || !title) return null;
   const scores = {};
   for (const k of ['s1', 's2', 's3', 's4', 's5']) scores[k] = Number(item[k]) || 0;
   const total = scores.s1 + scores.s2 + scores.s3 + scores.s4 + scores.s5;
