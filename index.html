@@ -530,7 +530,8 @@ function defaultState() {
     pulls: 0,
     owned: {}, // { id: count }
     unlocks: { tenPull: false, genres: false },
-    imageCache: {}
+    imageCache: {},
+    imageCacheSource: {} // { id: 'id:<anilistId>' | 'search:<query>' }
   };
 }
 
@@ -544,7 +545,8 @@ function loadState() {
     ...saved,
     owned: { ...(saved.owned || {}) },
     unlocks: { ...base.unlocks, ...(saved.unlocks || {}) },
-    imageCache: { ...(saved.imageCache || {}) }
+    imageCache: { ...(saved.imageCache || {}) },
+    imageCacheSource: { ...(saved.imageCacheSource || {}) }
   };
 }
 
@@ -558,7 +560,14 @@ function saveState() {
 
 // AniList APIから縦長キービジュアル取得
 async function fetchCoverImage(anime) {
-  if (state.imageCache[anime.id]) return state.imageCache[anime.id];
+  const source = anime.anilistId ? `id:${anime.anilistId}` : `search:${anime.query}`;
+  const cached = state.imageCache[anime.id];
+  const cachedSource = state.imageCacheSource[anime.id];
+  // 旧セーブの画像キャッシュ（取得元の記録なし）は検索で取得したものとして扱う
+  if (cached && (cachedSource ? cachedSource === source : !anime.anilistId)) {
+    state.imageCacheSource[anime.id] = source;
+    return cached;
+  }
   const query = anime.anilistId
     ? `
     query ($id: Int) {
@@ -585,11 +594,12 @@ async function fetchCoverImage(anime) {
     const url = json?.data?.Media?.coverImage?.extraLarge || json?.data?.Media?.coverImage?.large;
     if (url) {
       state.imageCache[anime.id] = url;
+      state.imageCacheSource[anime.id] = source;
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
       return url;
     }
   } catch (e) { console.warn('Image fetch failed:', anime.title); }
-  return null;
+  return cached || null;
 }
 
 // 2段階抽選ロジック
