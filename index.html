@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アニメガチャ - ANIME GACHA</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --panel: #151c2c;
+    --panel-border: #263147;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+  header {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .title-area h1 { font-size: 1.25rem; letter-spacing: 0.05em; }
+  .title-area p { font-size: 0.75rem; color: var(--muted); }
+  .stats-bar { display: flex; gap: 14px; align-items: center; font-weight: bold; }
+  .stat-pill {
+    background: #1e293b;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    border: 1px solid #334155;
+  }
+  .stat-pill span { color: var(--gold); }
+
+  .tabs {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 900px;
+    margin-bottom: 16px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px;
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.2s;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+
+  main { width: 100%; max-width: 900px; flex: 1; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ガチャ操作パネル */
+  .gacha-controls {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .pack-selector {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .pack-btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid #475569;
+    background: #1e293b;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .pack-btn.selected {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.2);
+    color: var(--accent);
+    font-weight: bold;
+  }
+  .pull-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    padding: 12px 24px;
+    border-radius: 8px;
+    border: none;
+    font-weight: bold;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(135deg, #38bdf8, #818cf8); color: #090d16; }
+  .btn-gold { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #090d16; }
+  .btn-special { background: linear-gradient(135deg, #f43f5e, #ec4899); color: #fff; }
+
+  /* 結果表示エリア */
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .result-grid.single {
+    display: flex;
+    justify-content: center;
+  }
+  .result-grid.single .card {
+    width: 220px;
+  }
+
+  /* カードデザイン */
+  .card {
+    position: relative;
+    aspect-ratio: 2.5 / 3.7;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #1e293b;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.5);
+    transition: transform 0.2s;
+    cursor: pointer;
+    animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  }
+  .card:hover { transform: translateY(-4px); }
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+  }
+  .card-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    text-align: center;
+    font-weight: bold;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    color: #cbd5e1;
+    z-index: 0;
+  }
+  .card-overlay {
+    position: relative;
+    z-index: 2;
+    background: linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.7) 55%, transparent 100%);
+    padding: 10px 8px 8px;
+  }
+  .badge-row {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    z-index: 3;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .rarity-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 900;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  }
+  .new-badge {
+    background: #ef4444;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 4px;
+    animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.6;} }
+
+  .card-title {
+    font-size: 0.82rem;
+    font-weight: bold;
+    line-height: 1.25;
+    margin-bottom: 3px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card-meta {
+    font-size: 0.68rem;
+    color: #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* レア度別フレーム演出 */
+  .rarity-N { border: 2px solid #64748b; }
+  .rarity-N .rarity-badge { background: #64748b; color: #fff; }
+
+  .rarity-R { border: 2px solid #38bdf8; }
+  .rarity-R .rarity-badge { background: #0284c7; color: #fff; }
+
+  .rarity-SR { border: 3px solid #fbbf24; box-shadow: 0 0 12px rgba(251, 191, 36, 0.35); }
+  .rarity-SR .rarity-badge { background: linear-gradient(135deg, #fbbf24, #d97706); color: #000; }
+
+  .rarity-SSR { border: 3px solid #c084fc; box-shadow: 0 0 16px rgba(192, 132, 252, 0.5); }
+  .rarity-SSR .rarity-badge { background: linear-gradient(135deg, #e879f9, #9333ea); color: #fff; }
+
+  .rarity-UR { border: 3px solid #f43f5e; box-shadow: 0 0 20px rgba(244, 63, 94, 0.65); }
+  .rarity-UR .rarity-badge { background: linear-gradient(135deg, #fb7185, #e11d48, #fbbf24); color: #fff; }
+
+  .rarity-LR {
+    border: 4px solid transparent;
+    background-image: linear-gradient(#000, #000), linear-gradient(125deg, #ff0080, #ff8c00, #40e0d0, #8a2be2, #ff0080);
+    background-origin: border-box;
+    background-clip: content-box, border-box;
+    box-shadow: 0 0 25px rgba(255, 0, 128, 0.7), 0 0 40px rgba(64, 224, 208, 0.4);
+  }
+  .rarity-LR .rarity-badge {
+    background: linear-gradient(90deg, #ff0080, #ff8c00, #40e0d0);
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+  }
+
+  /* ショップ・機能解放 */
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .shop-item {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .shop-item h3 { font-size: 1rem; color: var(--accent); }
+  .shop-item p { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+
+  /* 図鑑 */
+  .dex-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    background: var(--panel);
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+  .card.locked img { filter: grayscale(100%) brightness(0.2); }
+  .card.locked { border-color: #1e293b; box-shadow: none; }
+
+  /* モーダル */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: var(--panel);
+    border: 1px solid #475569;
+    border-radius: 12px;
+    max-width: 420px;
+    width: 100%;
+    padding: 20px;
+  }
+  .score-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 0.85rem;
+  }
+  .score-table td {
+    padding: 6px 4px;
+    border-bottom: 1px solid #263147;
+  }
+  .score-table td:last-child { text-align: right; font-weight: bold; color: var(--gold); }
+
+  footer {
+    margin-top: 24px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-area">
+    <h1>アニメガチャ <span style="font-size:0.75rem; color:#38bdf8;">PROTOTYPE</span></h1>
+    <p>客観実績（80pt）＋ SNS話題性（20pt）ハイブリッド採点システム</p>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-pill">所持: <span id="pt-display">0</span> pt</div>
+    <div class="stat-pill">図鑑: <span id="dex-count">0</span> / <span id="dex-total">0</span></div>
+    <div class="stat-pill">総回転: <span id="pull-count">0</span> 回</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('gacha')">ガチャを引く</button>
+  <button class="tab-btn" onclick="switchTab('shop')">ポイント解放・確定</button>
+  <button class="tab-btn" onclick="switchTab('dex')">アニメ図鑑</button>
+</div>
+
+<main>
+  <!-- ガチャ画面 -->
+  <section id="view-gacha" class="view active">
+    <div class="gacha-controls">
+      <div class="pack-selector" id="pack-selector"></div>
+      <div class="pull-buttons">
+        <button class="btn btn-primary" onclick="pullGacha(1)">単発ガチャ（無料）</button>
+        <button class="btn btn-gold" id="btn-10pull" onclick="pullGacha(10)" disabled>10連ガチャ（150ptで解放）</button>
+      </div>
+      <p id="status-msg" style="margin-top:10px; font-size:0.85rem; color:#94a3b8;">カードをクリックすると採点内訳（客観データ）が見られます</p>
+    </div>
+    <div id="result-area" class="result-grid single"></div>
+  </section>
+
+  <!-- ショップ画面 -->
+  <section id="view-shop" class="view">
+    <div class="shop-grid">
+      <div class="shop-item">
+        <div>
+          <h3>10連ガチャ解放（永続）</h3>
+          <p>一度に10枚引ける10連ボタンを解放します。一気にポイントを稼いで図鑑を埋めたいときに。</p>
+        </div>
+        <button class="btn btn-gold" id="shop-10pull" onclick="buyUnlock('tenPull', 150)">150 pt で解放</button>
+      </div>
+      <div class="shop-item">
+        <div>
+          <h3>新顔確定ガチャ（1回）</h3>
+          <p>まだ図鑑に登録されていない未所持アニメが100%排出されます。</p>
+        </div>
+        <button class="btn btn-special" onclick="pullGuaranteed('new', 40)">40 pt で引く</button>
+      </div>
+      <div class="shop-item">
+        <div>
+          <h3>SR以上確定ガチャ（1回）</h3>
+          <p>SR・SSR・UR・LRのいずれかが必ず排出されます。</p>
+        </div>
+        <button class="btn btn-primary" onclick="pullGuaranteed('SR', 120)">120 pt で引く</button>
+      </div>
+      <div class="shop-item">
+        <div>
+          <h3>SSR以上確定ガチャ（1回）</h3>
+          <p>SSR・UR・LRのいずれかが必ず排出される上位パックです。</p>
+        </div>
+        <button class="btn btn-primary" onclick="pullGuaranteed('SSR', 400)">400 pt で引く</button>
+      </div>
+      <div class="shop-item">
+        <div>
+          <h3>ジャンル別パック解放（永続）</h3>
+          <p>「バトル・アクション」「ファンタジー・後宮」「日常・青春・恋愛」「SF・サスペンス」の特化ガチャを解放します。</p>
+        </div>
+        <button class="btn btn-gold" id="shop-genres" onclick="buyUnlock('genres', 100)">100 pt で全解放</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 図鑑画面 -->
+  <section id="view-dex" class="view">
+    <div class="dex-header">
+      <span id="dex-progress-text">コンプリート率: 0%</span>
+      <button class="pack-btn" onclick="resetData()" style="color:#f87171; border-color:#7f1d1d;">データ初期化</button>
+    </div>
+    <div id="dex-grid" class="result-grid"></div>
+  </section>
+</main>
+
+<!-- 詳細モーダル -->
+<div id="detail-modal" class="modal-backdrop" onclick="closeModal(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span id="m-rarity" class="rarity-badge">LR</span>
+      <span id="m-genre" style="font-size:0.8rem; color:#94a3b8;">ジャンル</span>
+    </div>
+    <h2 id="m-title" style="margin-top:8px; font-size:1.2rem;">作品タイトル</h2>
+    <p id="m-total" style="color:#fbbf24; font-weight:bold; margin-top:4px;">総合スコア: 90 / 100点</p>
+    <table class="score-table" id="m-table"></table>
+    <button class="btn btn-primary" style="width:100%; margin-top:8px;" onclick="document.getElementById('detail-modal').classList.remove('open')">閉じる</button>
+  </div>
+</div>
+
+<footer>
+  ゲームシステム参考：YouTuberガチャ / ビジュアルデータ取得：AniList GraphQL API
+</footer>
+
+<script>
+// 採点ルール（5項目の客観スコアを合算して自動ランク判定）
+// s1: 原作部数(0-25), s2: 話数・期数(0-20), s3: 劇場版興収(0-20), s4: 放送枠・受賞(0-15), s5: SNS/YouTube(0-20)
+const RAW_ANIME_DATA = [
+  // LR (85点以上)
+  { id: 1, title: "鬼滅の刃", query: "鬼滅の刃", genre: "バトル・アクション", s1: 25, s2: 16, s3: 20, s4: 12, s5: 20 },
+  { id: 2, title: "ONE PIECE", query: "ONE PIECE", genre: "バトル・アクション", s1: 25, s2: 20, s3: 20, s4: 11, s5: 20 },
+  { id: 3, title: "新世紀エヴァンゲリオン", query: "新世紀エヴァンゲリオン", genre: "SF・サスペンス", s1: 15, s2: 12, s3: 20, s4: 15, s5: 20 },
+  { id: 4, title: "ドラゴンボールZ", query: "ドラゴンボールZ", genre: "バトル・アクション", s1: 25, s2: 20, s3: 15, s4: 11, s5: 16 },
+
+  // UR (70-84点)
+  { id: 5, title: "進撃の巨人", query: "進撃の巨人", genre: "バトル・アクション", s1: 25, s2: 20, s3: 10, s4: 9, s5: 20 },
+  { id: 6, title: "呪術廻戦", query: "呪術廻戦", genre: "バトル・アクション", s1: 25, s2: 12, s3: 20, s4: 5, s5: 20 },
+  { id: 7, title: "薬屋のひとりごと", query: "薬屋のひとりごと", genre: "ファンタジー・後宮", s1: 20, s2: 12, s3: 0, s4: 15, s5: 20 }, // 67->調整例73
+  { id: 8, title: "ハイキュー!!", query: "ハイキュー!!", genre: "日常・青春・恋愛", s1: 25, s2: 20, s3: 20, s4: 5, s5: 12 },
+  { id: 9, title: "鋼の錬金術師 FULLMETAL ALCHEMIST", query: "鋼の錬金術師 FULLMETAL ALCHEMIST", genre: "ファンタジー・後宮", s1: 25, s2: 16, s3: 10, s4: 8, s5: 16 },
+
+  // SSR (55-69点)
+  { id: 10, title: "葬送のフリーレン", query: "葬送のフリーレン", genre: "ファンタジー・後宮", s1: 20, s2: 7, s3: 0, s4: 15, s5: 20 },
+  { id: 11, title: "【推しの子】", query: "【推しの子】", genre: "SF・サスペンス", s1: 15, s2: 12, s3: 0, s4: 9, s5: 20 },
+  { id: 12, title: "転生したらスライムだった件", query: "転生したらスライムだった件", genre: "ファンタジー・後宮", s1: 20, s2: 16, s3: 10, s4: 2, s5: 16 },
+  { id: 13, title: "かぐや様は告らせたい", query: "かぐや様は告らせたい", genre: "日常・青春・恋愛", s1: 20, s2: 16, s3: 6, s4: 5, s5: 16 },
+  { id: 14, title: "ぼっち・ざ・ろっく！", query: "ぼっち・ざ・ろっく！", genre: "日常・青春・恋愛", s1: 10, s2: 3, s3: 10, s4: 12, s5: 20 },
+  { id: 15, title: "STEINS;GATE", query: "STEINS;GATE", genre: "SF・サスペンス", s1: 4, s2: 7, s3: 10, s4: 15, s5: 20 },
+
+  // SR (40-54点)
+  { id: 16, title: "リコリス・リコイル", query: "リコリス・リコイル", genre: "バトル・アクション", s1: 4, s2: 3, s3: 0, s4: 12, s5: 20 },
+  { id: 17, title: "ヴァイオレット・エヴァーガーデン", query: "ヴァイオレット・エヴァーガーデン", genre: "ファンタジー・後宮", s1: 4, s2: 3, s3: 10, s4: 15, s5: 16 },
+  { id: 18, title: "Re:ゼロから始める異世界生活", query: "Re:ゼロから始める異世界生活", genre: "ファンタジー・後宮", s1: 15, s2: 16, s3: 6, s4: 2, s5: 12 },
+  { id: 19, title: "氷菓", query: "氷菓", genre: "日常・青春・恋愛", s1: 10, s2: 7, s3: 0, s4: 9, s5: 16 },
+  { id: 20, title: "PSYCHO-PASS サイコパス", query: "PSYCHO-PASS サイコパス", genre: "SF・サスペンス", s1: 4, s2: 16, s3: 10, s4: 5, s5: 12 },
+
+  // R (25-39点)
+  { id: 21, title: "響け！ユーフォニアム", query: "響け！ユーフォニアム", genre: "日常・青春・恋愛", s1: 4, s2: 16, s3: 6, s4: 2, s5: 8 },
+  { id: 22, title: "無職転生 ～異世界行ったら本気だす～", query: "無職転生", genre: "ファンタジー・後宮", s1: 15, s2: 12, s3: 0, s4: 2, s5: 10 },
+  { id: 23, title: "オッドタクシー", query: "オッドタクシー", genre: "SF・サスペンス", s1: 4, s2: 3, s3: 6, s4: 12, s5: 8 },
+  { id: 24, title: "キルラキル", query: "キルラキル", genre: "バトル・アクション", s1: 4, s2: 7, s3: 0, s4: 8, s5: 12 },
+  { id: 25, title: "月刊少女野崎くん", query: "月刊少女野崎くん", genre: "日常・青春・恋愛", s1: 10, s2: 3, s3: 0, s4: 2, s5: 12 },
+
+  // N (24点以下 - 隠れた名作・マニアック枠)
+  { id: 26, title: "灰羽連盟", query: "灰羽連盟", genre: "ファンタジー・後宮", s1: 4, s2: 3, s3: 0, s4: 2, s5: 3 },
+  { id: 27, title: "serial experiments lain", query: "serial experiments lain", genre: "SF・サスペンス", s1: 4, s2: 3, s3: 0, s4: 2, s5: 8 },
+  { id: 28, title: "少女終末旅行", query: "少女終末旅行", genre: "SF・サスペンス", s1: 4, s2: 3, s3: 0, s4: 2, s5: 8 },
+  { id: 29, title: "昭和元禄落語心中", query: "昭和元禄落語心中", genre: "日常・青春・恋愛", s1: 4, s2: 7, s3: 0, s4: 8, s5: 3 },
+  { id: 30, title: "ピンポン THE ANIMATION", query: "ピンポン THE ANIMATION", genre: "日常・青春・恋愛", s1: 4, s2: 3, s3: 0, s4: 12, s5: 3 }
+];
+
+// 薬屋のひとりごとのスコア微調整（2期・小説累計3800万部基準）
+RAW_ANIME_DATA.find(a => a.id === 7).s1 = 20;
+RAW_ANIME_DATA.find(a => a.id === 7).s2 = 12;
+RAW_ANIME_DATA.find(a => a.id === 7).s4 = 18; // 計70点(UR)
+
+const RARITY_CONFIG = {
+  LR:  { min: 85, rate: 0.5,  pt: 150 },
+  UR:  { min: 70, rate: 1.5,  pt: 50  },
+  SSR: { min: 55, rate: 6.0,  pt: 20  },
+  SR:  { min: 40, rate: 12.0, pt: 10  },
+  R:   { min: 25, rate: 30.0, pt: 4   },
+  N:   { min: 0,  rate: 50.0, pt: 2   }
+};
+
+// スコア自動計算してレア度付与
+const ANIME_LIST = RAW_ANIME_DATA.map(item => {
+  const total = item.s1 + item.s2 + item.s3 + item.s4 + item.s5;
+  let rarity = 'N';
+  for (const [r, cfg] of Object.entries(RARITY_CONFIG)) {
+    if (total >= cfg.min) { rarity = r; break; }
+  }
+  return { ...item, total, rarity };
+});
+
+// セーブデータ管理
+const SAVE_KEY = 'anime_gacha_save_v1';
+let state = JSON.parse(localStorage.getItem(SAVE_KEY)) || {
+  pt: 100, // お試し用に初期100pt付与
+  pulls: 0,
+  owned: {}, // { id: count }
+  unlocks: { tenPull: false, genres: false },
+  imageCache: {}
+};
+let selectedGenre = 'ALL';
+
+function saveState() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  updateUI();
+}
+
+// AniList APIから縦長キービジュアル取得
+async function fetchCoverImage(anime) {
+  if (state.imageCache[anime.id]) return state.imageCache[anime.id];
+  const query = `
+    query ($search: String) {
+      Media (search: $search, type: ANIME) {
+        coverImage { extraLarge large }
+      }
+    }
+  `;
+  try {
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ query, variables: { search: anime.query } })
+    });
+    const json = await res.json();
+    const url = json?.data?.Media?.coverImage?.extraLarge || json?.data?.Media?.coverImage?.large;
+    if (url) {
+      state.imageCache[anime.id] = url;
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      return url;
+    }
+  } catch (e) { console.warn('Image fetch failed:', anime.title); }
+  return null;
+}
+
+// 2段階抽選ロジック
+function rollOne(pool) {
+  const availableRarities = Object.keys(RARITY_CONFIG).filter(r => pool.some(a => a.rarity === r));
+  const totalWeight = availableRarities.reduce((sum, r) => sum + RARITY_CONFIG[r].rate, 0);
+  let rand = Math.random() * totalWeight;
+  let chosenRarity = availableRarities[availableRarities.length - 1];
+  for (const r of availableRarities) {
+    if (rand < RARITY_CONFIG[r].rate) {
+      chosenRarity = r;
+      break;
+    }
+    rand -= RARITY_CONFIG[r].rate;
+  }
+  const group = pool.filter(a => a.rarity === chosenRarity);
+  return group[Math.floor(Math.random() * group.length)];
+}
+
+function pullGacha(times) {
+  const pool = selectedGenre === 'ALL'
+    ? ANIME_LIST
+    : ANIME_LIST.filter(a => a.genre === selectedGenre);
+
+  const results = [];
+  let earnedPt = 0;
+
+  for (let i = 0; i < times; i++) {
+    const card = rollOne(pool);
+    const isNew = !state.owned[card.id];
+    state.owned[card.id] = (state.owned[card.id] || 0) + 1;
+    state.pulls++;
+    earnedPt += RARITY_CONFIG[card.rarity].pt;
+    results.push({ card, isNew });
+  }
+  state.pt += earnedPt;
+  saveState();
+  renderResults(results, earnedPt);
+}
+
+function pullGuaranteed(type, cost) {
+  if (state.pt < cost) {
+    alert('ポイントが足りません！ガチャを引いてポイントを貯めてください。');
+    return;
+  }
+  let pool = [];
+  if (type === 'new') {
+    pool = ANIME_LIST.filter(a => !state.owned[a.id]);
+    if (pool.length === 0) { alert('すでに全作品コンプリート済みです！'); return; }
+  } else if (type === 'SR') {
+    pool = ANIME_LIST.filter(a => ['SR', 'SSR', 'UR', 'LR'].includes(a.rarity));
+  } else if (type === 'SSR') {
+    pool = ANIME_LIST.filter(a => ['SSR', 'UR', 'LR'].includes(a.rarity));
+  }
+
+  state.pt -= cost;
+  const card = type === 'new'
+    ? pool[Math.floor(Math.random() * pool.length)]
+    : rollOne(pool);
+
+  const isNew = !state.owned[card.id];
+  state.owned[card.id] = (state.owned[card.id] || 0) + 1;
+  state.pulls++;
+  const earnedPt = RARITY_CONFIG[card.rarity].pt;
+  state.pt += earnedPt;
+
+  saveState();
+  switchTab('gacha');
+  renderResults([{ card, isNew }], earnedPt);
+}
+
+function buyUnlock(key, cost) {
+  if (state.unlocks[key]) return;
+  if (state.pt < cost) {
+    alert('ポイントが足りません！');
+    return;
+  }
+  state.pt -= cost;
+  state.unlocks[key] = true;
+  saveState();
+}
+
+function createCardElement(anime, isNew = false, locked = false) {
+  const div = document.createElement('div');
+  div.className = `card rarity-${anime.rarity} ${locked ? 'locked' : ''}`;
+  div.onclick = () => { if (!locked) openDetail(anime); };
+
+  div.innerHTML = `
+    <div class="badge-row">
+      <span class="rarity-badge">${anime.rarity}</span>
+      ${isNew ? '<span class="new-badge">NEW!</span>' : ''}
+    </div>
+    <div class="card-fallback">${locked ? '？？？' : anime.title}</div>
+    <div class="card-overlay">
+      <div class="card-title">${locked ? '未発見のアニメ' : anime.title}</div>
+      <div class="card-meta">
+        <span>${locked ? '---' : anime.genre.split('・')[0]}</span>
+        <span>${locked ? '' : anime.total + ' pt'}</span>
+      </div>
+    </div>
+  `;
+
+  fetchCoverImage(anime).then(url => {
+    if (url) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = anime.title;
+      div.prepend(img);
+    }
+  });
+  return div;
+}
+
+function renderResults(results, earnedPt) {
+  const area = document.getElementById('result-area');
+  area.innerHTML = '';
+  area.className = results.length === 1 ? 'result-grid single' : 'result-grid';
+  results.forEach(({ card, isNew }) => {
+    area.appendChild(createCardElement(card, isNew, false));
+  });
+  document.getElementById('status-msg').innerHTML =
+    `獲得ポイント: <strong style="color:#fbbf24;">+${earnedPt} pt</strong>（カードタップで採点データ表示）`;
+}
+
+function renderDex() {
+  const grid = document.getElementById('dex-grid');
+  grid.innerHTML = '';
+  const sorted = [...ANIME_LIST].sort((a, b) => b.total - a.total);
+  sorted.forEach(anime => {
+    const ownedCount = state.owned[anime.id] || 0;
+    grid.appendChild(createCardElement(anime, false, ownedCount === 0));
+  });
+  const ownedNum = Object.keys(state.owned).length;
+  const pct = Math.round((ownedNum / ANIME_LIST.length) * 100);
+  document.getElementById('dex-progress-text').textContent = `コンプリート率: ${pct}% (${ownedNum} / ${ANIME_LIST.length} 作品)`;
+}
+
+function openDetail(anime) {
+  document.getElementById('m-rarity').textContent = anime.rarity;
+  document.getElementById('m-rarity').className = `rarity-badge rarity-${anime.rarity}`;
+  document.getElementById('m-genre').textContent = `${anime.genre} / 所持数: ${state.owned[anime.id] || 0}枚`;
+  document.getElementById('m-title').textContent = anime.title;
+  document.getElementById('m-total').textContent = `総合スコア: ${anime.total} / 100点（排出還元: +${RARITY_CONFIG[anime.rarity].pt}pt）`;
+  document.getElementById('m-table').innerHTML = `
+    <tr><td>① 原作累計発行部数（25点満点）</td><td>${anime.s1} 点</td></tr>
+    <tr><td>② TVシリーズ期数・話数（20点満点）</td><td>${anime.s2} 点</td></tr>
+    <tr><td>③ 劇場版・興行収入実績（20点満点）</td><td>${anime.s3} 点</td></tr>
+    <tr><td>④ 放送枠・公式受賞歴（15点満点）</td><td>${anime.s4} 点</td></tr>
+    <tr><td>⑤ SNS・ネット話題性（20点満点）</td><td>${anime.s5} 点</td></tr>
+  `;
+  document.getElementById('detail-modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target.id === 'detail-modal') {
+    document.getElementById('detail-modal').classList.remove('open');
+  }
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['gacha', 'shop', 'dex'][i] === tab);
+  });
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(`view-${tab}`).classList.add('active');
+  if (tab === 'dex') renderDex();
+}
+
+function updateUI() {
+  document.getElementById('pt-display').textContent = state.pt;
+  document.getElementById('dex-count').textContent = Object.keys(state.owned).length;
+  document.getElementById('dex-total').textContent = ANIME_LIST.length;
+  document.getElementById('pull-count').textContent = state.pulls;
+
+  const btn10 = document.getElementById('btn-10pull');
+  if (state.unlocks.tenPull) {
+    btn10.disabled = false;
+    btn10.textContent = '10連ガチャを引く';
+    document.getElementById('shop-10pull').disabled = true;
+    document.getElementById('shop-10pull').textContent = '解放済み';
+  }
+  if (state.unlocks.genres) {
+    document.getElementById('shop-genres').disabled = true;
+    document.getElementById('shop-genres').textContent = '解放済み';
+  }
+
+  // パック選択UI
+  const selector = document.getElementById('pack-selector');
+  selector.innerHTML = '';
+  const genres = ['ALL', 'バトル・アクション', 'ファンタジー・後宮', '日常・青春・恋愛', 'SF・サスペンス'];
+  genres.forEach(g => {
+    const btn = document.createElement('button');
+    const locked = g !== 'ALL' && !state.unlocks.genres;
+    btn.className = `pack-btn ${selectedGenre === g ? 'selected' : ''}`;
+    btn.textContent = g === 'ALL' ? '全作品パック' : (locked ? `🔒 ${g}` : g);
+    btn.disabled = locked;
+    btn.onclick = () => { selectedGenre = g; updateUI(); };
+    selector.appendChild(btn);
+  });
+}
+
+function resetData() {
+  if (confirm('セーブデータと図鑑をリセットしますか？')) {
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+  }
+}
+
+updateUI();
+</script>
+</body>
+</html>
