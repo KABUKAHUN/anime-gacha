@@ -602,15 +602,25 @@ async function processCoverQueue() {
       await new Promise(r => setTimeout(r, waitSec * 1000));
       continue;
     }
-    if (url) {
-      state.imageCache[job.anime.id] = url;
-      state.imageCacheSource[job.anime.id] = job.source;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    }
+    if (url) saveCoverCache(job.anime.id, url, job.source);
     coverJobs.delete(job.anime.id);
     job.resolvers.forEach(resolve => resolve(url || job.cached || null));
   }
   coverWorking = false;
+}
+
+// 画像キャッシュだけを最新のセーブに書き足す（別タブの進行状況を上書きしない）
+function saveCoverCache(id, url, source) {
+  state.imageCache[id] = url;
+  state.imageCacheSource[id] = source;
+  try {
+    const latest = loadState();
+    latest.imageCache[id] = url;
+    latest.imageCacheSource[id] = source;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(latest));
+  } catch (e) {
+    console.warn('Image cache save failed:', e);
+  }
 }
 
 async function requestCover(anime) {
